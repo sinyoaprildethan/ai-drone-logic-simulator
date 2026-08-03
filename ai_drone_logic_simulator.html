@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Drone Logic Simulator - Belajar Percabangan Python</title>
+    <!-- Tailwind CSS untuk Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        
+        .font-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Syntax Highlighting Custom */
+        .kw { color: #c678dd; font-weight: bold; } /* Keyword: if, else, elif, and, or */
+        .var { color: #e06c75; } /* Variable */
+        .val { color: #d19a66; } /* Value/Number */
+        .str { color: #98c379; } /* String */
+        .bool { color: #d19a66; font-style: italic; } /* Boolean */
+        .func { color: #61afef; } /* Function */
+        .comment { color: #5c6370; font-style: italic; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        /* Animations */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .drone-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes scan {
+            0% { top: 0; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        .scanner-line {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background-color: #10b981;
+            box-shadow: 0 0 10px #10b981;
+            animation: scan 2s linear infinite;
+            z-index: 10;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-option {
+            transition: all 0.2s ease;
+        }
+        .btn-option:hover {
+            transform: translateX(5px);
+            border-color: #3b82f6;
+            box-shadow: -4px 0 0 0 #3b82f6;
+        }
+        
+        /* Modal transition */
+        .modal-enter { opacity: 0; transform: scale(0.9); }
+        .modal-enter-active { opacity: 1; transform: scale(1); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-slate-900 border-b border-slate-700 p-4 sticky top-0 z-50 shadow-lg">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center text-xl drone-float shadow-[0_0_15px_rgba(37,99,235,0.5)]">
+                    <i class="fa-solid fa-drone"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-xl leading-tight">AI Drone Logic</h1>
+                    <p class="text-xs text-slate-400">Simulator Percabangan Python</p>
+                </div>
+            </div>
+            <div class="flex gap-4 items-center">
+                <div class="text-right hidden sm:block">
+                    <p class="text-xs text-slate-400">Level Misi</p>
+                    <p class="font-bold text-lg text-blue-400" id="level-indicator">1 / 5</p>
+                </div>
+                <div class="h-8 w-px bg-slate-700 hidden sm:block"></div>
+                <div class="text-right">
+                    <p class="text-xs text-slate-400">Skor Logika</p>
+                    <p class="font-bold text-lg text-emerald-400" id="score-display">0</p>
+                </div>
+            </div>
+        </div>
+        <!-- Progress Bar -->
+        <div class="w-full bg-slate-800 h-1.5 mt-4 rounded-full overflow-hidden">
+            <div id="progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-emerald-500 w-0 transition-all duration-500"></div>
+        </div>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="flex-grow max-w-6xl mx-auto w-full p-4 md:p-6 flex flex-col lg:flex-row gap-6 relative" id="game-container">
+        
+        <!-- Left Panel: Visual/Scenario -->
+        <div class="w-full lg:w-5/12 flex flex-col gap-4">
+            <!-- Drone Cam Simulator -->
+            <div class="glass-panel rounded-xl overflow-hidden relative aspect-video flex flex-col justify-end p-4 border border-slate-700 shadow-xl bg-slate-800">
+                <div class="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
+                <div class="scanner-line"></div>
+                
+                <div class="absolute top-3 left-3 text-xs font-code text-emerald-400 bg-slate-900/80 px-2 py-1 rounded">
+                    <i class="fa-solid fa-video text-red-500 animate-pulse mr-1"></i> REC | SYSTEM_AI_ACTIVE
+                </div>
+                
+                <div class="relative z-10 text-center mb-6">
+                    <i id="scenario-icon" class="fa-solid fa-cloud text-6xl text-slate-300 drop-shadow-lg mb-2"></i>
+                </div>
+
+                <div class="relative z-10 bg-slate-900/90 rounded-lg p-3 border border-slate-700 font-code text-sm">
+                    <p class="text-slate-400 mb-1 text-xs uppercase tracking-wider">Variabel Sensor Saat Ini:</p>
+                    <div id="sensor-variables" class="grid grid-cols-2 gap-2 text-xs">
+                        <!-- Injected via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Story / Context -->
+            <div class="glass-panel rounded-xl p-5 border-l-4 border-l-blue-500">
+                <h2 id="scenario-title" class="text-xl font-bold mb-2 text-white">Misi 1: Mulai</h2>
+                <p id="scenario-desc" class="text-slate-300 text-sm leading-relaxed">
+                    Deskripsi skenario akan muncul di sini.
+                </p>
+            </div>
+        </div>
+
+        <!-- Right Panel: Code & Actions -->
+        <div class="w-full lg:w-7/12 flex flex-col gap-4">
+            <!-- Code Editor Visual -->
+            <div class="glass-panel rounded-xl overflow-hidden border border-slate-700 shadow-xl flex flex-col h-full">
+                <!-- Editor Header -->
+                <div class="bg-slate-900 px-4 py-2 border-b border-slate-700 flex justify-between items-center">
+                    <div class="flex gap-2">
+                        <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                        <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                        <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                    </div>
+                    <span class="text-xs text-slate-400 font-code">drone_logic.py</span>
+                </div>
+                
+                <!-- Editor Body -->
+                <div class="p-5 font-code text-sm md:text-base leading-relaxed bg-[#282c34] flex-grow overflow-x-auto relative">
+                    <pre id="code-snippet" class="m-0 text-slate-300">
+                        <!-- Code injected via JS -->
+                    </pre>
+                </div>
+            </div>
+
+            <!-- Options Area -->
+            <div class="glass-panel rounded-xl p-5 border border-slate-700">
+                <p class="text-sm font-semibold mb-3 text-slate-300"><i class="fa-solid fa-terminal mr-2"></i>Pilih instruksi logika yang tepat:</p>
+                <div id="options-container" class="flex flex-col gap-3">
+                    <!-- Buttons injected via JS -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Result Modal (Hidden by default) -->
+    <div id="result-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4">
+        <div id="modal-content" class="bg-slate-800 border border-slate-600 rounded-2xl p-6 md:p-8 max-w-md w-full shadow-2xl modal-enter">
+            <div class="text-center mb-6">
+                <div id="modal-icon" class="w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-4">
+                    <!-- Icon injected -->
+                </div>
+                <h3 id="modal-title" class="text-2xl font-bold mb-2">Benar!</h3>
+                <p id="modal-desc" class="text-slate-300 text-sm">Penjelasan akan muncul di sini.</p>
+            </div>
+            <button id="btn-next" class="w-full py-3 rounded-xl font-bold transition-all shadow-lg text-white">
+                Lanjut ke Misi Berikutnya <i class="fa-solid fa-arrow-right ml-2"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Intro/Start Screen (Visible by default, overlays game) -->
+    <div id="intro-screen" class="fixed inset-0 bg-slate-900 z-[200] flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-24 h-24 bg-blue-600 rounded-2xl flex items-center justify-center text-5xl mb-6 shadow-[0_0_30px_rgba(37,99,235,0.6)] drone-float">
+            <i class="fa-solid fa-microchip"></i>
+        </div>
+        <h1 class="text-4xl md:text-5xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
+            Sistem AI Drone Delivery
+        </h1>
+        <p class="text-slate-300 max-w-xl mb-8 text-lg">
+            Selamat datang, AI Engineer! Drone pengiriman kami membutuhkan otak logika buatanmu. Gunakan pengetahuan <b>Percabangan (if, elif, else)</b> untuk memandu drone menyelesaikan rute pengirimannya dengan aman.
+        </p>
+        <button onclick="startGame()" class="px-8 py-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold text-lg transition-all hover:scale-105 shadow-[0_0_20px_rgba(37,99,235,0.4)]">
+            Mulai Simulasi <i class="fa-solid fa-play ml-2"></i>
+        </button>
+    </div>
+
+    <script>
+        // Database of Levels (15 Soal)
+        const levels = [
+            {
+                id: 1,
+                title: "Misi 1: Struktur 'if-else' Dasar",
+                scenario: "Drone sedang terbang dan mendeteksi ada objek di depannya menggunakan sensor jarak. Jika ada objek, drone harus menghindar. Jika tidak, tetap maju.",
+                icon: "fa-crow text-slate-300",
+                variables: {
+                    "ada_objek": "<span class='bool'>True</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>ada_objek</span> == <span class='bool'>True</span>:\n    <span class='comment'># [BLOK KODE 1]</span>\n<span class='kw'>else</span>:\n    <span class='comment'># [BLOK KODE 2]</span>`,
+                question: "Pilih aksi yang tepat untuk mengisi blok kode di atas (ingat indentasi Python):",
+                options: [
+                    { text: "BLOK 1: menghindar()<br>BLOK 2: maju()", isCorrect: true, feedback: "Tepat sekali! Karena 'ada_objek' bernilai True, maka kondisi 'if' terpenuhi dan drone akan mengeksekusi blok kode di bawah 'if' (menghindar)." },
+                    { text: "BLOK 1: maju()<br>BLOK 2: menghindar()", isCorrect: false, feedback: "Gawat! Drone menabrak objek. Jika kondisi True, Python akan menjalankan blok 'if' pertama. Kamu menyuruhnya maju saat ada objek." },
+                    { text: "BLOK 1: berhenti<br>BLOK 2: berhenti", isCorrect: false, feedback: "Kurang efisien. Drone tidak akan pernah sampai tujuan jika berhenti di setiap kondisi." }
+                ]
+            },
+            {
+                id: 2,
+                title: "Misi 2: Penggunaan 'elif' (Banyak Kondisi)",
+                scenario: "Drone perlu mengecek sisa baterai sebelum melewati pegunungan. Sistem memiliki 3 status berdasarkan persentase baterai.",
+                icon: "fa-battery-half text-yellow-400",
+                variables: {
+                    "baterai": "<span class='val'>45</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>baterai</span> >= <span class='val'>80</span>:\n    <span class='func'>print</span>(<span class='str'>"Aman melintasi gunung"</span>)\n<span class='kw'>elif</span> <span class='var'>baterai</span> >= <span class='val'>40</span>:\n    <span class='func'>print</span>(<span class='str'>"Gunakan mode hemat daya"</span>)\n<span class='kw'>else</span>:\n    <span class='func'>print</span>(<span class='str'>"Kembali ke pangkalan"</span>)`,
+                question: "Dengan nilai baterai 45, baris kode mana yang akan dieksekusi oleh Python?",
+                options: [
+                    { text: "Aman melintasi gunung", isCorrect: false, feedback: "Salah. 45 tidak lebih besar atau sama dengan 80, jadi blok 'if' pertama dilewati." },
+                    { text: "Kembali ke pangkalan", isCorrect: false, feedback: "Salah. Python mengecek dari atas ke bawah. Kondisi 'elif' (45 >= 40) sudah terpenuhi, jadi 'else' tidak akan dijalankan." },
+                    { text: "Gunakan mode hemat daya", isCorrect: true, feedback: "Benar! Program mengecek dari atas. Karena 45 tidak >= 80, ia turun ke 'elif'. Karena 45 >= 40 adalah True, blok tersebut dieksekusi dan pengecekan dihentikan." }
+                ]
+            },
+            {
+                id: 3,
+                title: "Misi 3: Operator Logika 'and'",
+                scenario: "Drone sudah sampai di titik koordinat. Paket hanya boleh dijatuhkan JIKA penerima ada di rumah DAN pembayaran sudah lunas.",
+                icon: "fa-box text-orange-400",
+                variables: {
+                    "penerima_dirumah": "<span class='bool'>True</span>",
+                    "status_lunas": "<span class='bool'>False</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>penerima_dirumah</span> <span class='kw'>and</span> <span class='var'>status_lunas</span>:\n    <span class='func'>jatuhkan_paket</span>()\n<span class='kw'>else</span>:\n    <span class='func'>tahan_paket</span>()`,
+                question: "Berdasarkan variabel sensor saat ini, apa yang akan dilakukan drone?",
+                options: [
+                    { text: "Mengeksekusi jatuhkan_paket()", isCorrect: false, feedback: "Salah. Operator 'and' mensyaratkan KEDUA kondisi bernilai True. Di sini status_lunas adalah False." },
+                    { text: "Mengeksekusi tahan_paket()", isCorrect: true, feedback: "Tepat! Karena salah satu kondisi (status_lunas) bernilai False, maka keseluruhan statement 'and' menjadi False. Program lari ke blok 'else'." },
+                    { text: "Terjadi error program", isCorrect: false, feedback: "Tidak ada error sintaks di sini. Logika program berjalan dengan normal." }
+                ]
+            },
+            {
+                id: 4,
+                title: "Misi 4: Operator Logika 'or'",
+                scenario: "Kondisi darurat! Drone harus segera mendarat JIKA baterai sangat rendah ATAU kecepatan angin membahayakan.",
+                icon: "fa-wind text-slate-400",
+                variables: {
+                    "baterai": "<span class='val'>15</span>",
+                    "angin": "<span class='val'>30</span> <span class='comment'># km/jam</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>baterai</span> < <span class='val'>20</span> <span class='kw'>or</span> <span class='var'>angin</span> > <span class='val'>50</span>:\n    <span class='func'>mendarat_darurat</span>()\n<span class='kw'>else</span>:\n    <span class='func'>lanjut_terbang</span>()`,
+                question: "Apa keputusan drone saat ini?",
+                options: [
+                    { text: "lanjut_terbang()", isCorrect: false, feedback: "Salah. Coba perhatikan lagi nilai baterainya. Apakah baterai < 20?" },
+                    { text: "mendarat_darurat()", isCorrect: true, feedback: "Benar! Meskipun angin belum > 50 (False), tapi baterai < 20 (True). Operator 'or' hanya butuh SALAH SATU kondisi True agar kode di dalamnya dieksekusi." },
+                    { text: "kembali_ke_pangkalan()", isCorrect: false, feedback: "Fungsi ini bahkan tidak ada di dalam pilihan kode." }
+                ]
+            },
+            {
+                id: 5,
+                title: "Misi 5: Operator Logika 'not'",
+                scenario: "Mendeteksi cuaca. Sistem memiliki variabel boolean 'hujan'. Drone boleh terbang asalkan TIDAK hujan.",
+                icon: "fa-cloud-sun text-yellow-500",
+                variables: {
+                    "hujan": "<span class='bool'>False</span>"
+                },
+                code: `<span class='kw'>if not</span> <span class='var'>hujan</span>:\n    <span class='func'>lepas_landas</span>()\n<span class='kw'>else</span>:\n    <span class='func'>tetap_di_hanggar</span>()`,
+                question: "Berdasarkan variabel di atas, apakah drone akan lepas landas?",
+                options: [
+                    { text: "Ya, lepas_landas() dieksekusi", isCorrect: true, feedback: "Tepat! Variabel 'hujan' bernilai False. Karena ada 'not', maka 'not False' berubah menjadi True. Kondisi if terpenuhi!" },
+                    { text: "Tidak, tetap_di_hanggar() dieksekusi", isCorrect: false, feedback: "Salah. Perhatikan fungsi 'not'. 'not False' sama dengan apa?" },
+                    { text: "Program Error", isCorrect: false, feedback: "Penggunaan 'not' sudah benar sesuai sintaks Python." }
+                ]
+            },
+            {
+                id: 6,
+                title: "Misi 6: Operator Modulus (Pengingat)",
+                scenario: "Untuk memecah kemacetan udara, paket dengan ID genap lewat jalur atas, ID ganjil lewat jalur bawah. Kita gunakan modulus (%).",
+                icon: "fa-layer-group text-purple-400",
+                variables: {
+                    "id_paket": "<span class='val'>105</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>id_paket</span> % <span class='val'>2</span> == <span class='val'>0</span>:\n    <span class='func'>jalur_atas</span>()\n<span class='kw'>else</span>:\n    <span class='func'>jalur_bawah</span>()`,
+                question: "Lewat jalur manakah paket ID 105?",
+                options: [
+                    { text: "jalur_atas()", isCorrect: false, feedback: "Salah. 105 dibagi 2 sisanya adalah 1 (bukan 0). Berarti kondisi if bernilai False." },
+                    { text: "jalur_bawah()", isCorrect: true, feedback: "Benar! 105 % 2 hasilnya 1. Karena 1 != 0, program lari ke blok 'else' (jalur ganjil)." },
+                    { text: "Tidak ada jalur", isCorrect: false, feedback: "Setiap angka pasti genap atau ganjil, sehingga salah satu blok pasti dieksekusi." }
+                ]
+            },
+            {
+                id: 7,
+                title: "Misi 7: Awas! Jebakan Indentasi",
+                scenario: "Sistem mendeteksi cuaca buruk. Kita harus mengurangi ketinggian terbang. Manakah penulisan kode Python yang BENAR?",
+                icon: "fa-text-width text-slate-300",
+                variables: {
+                    "cuaca": "<span class='str'>'buruk'</span>"
+                },
+                code: `<span class='comment'># Pilih blok kode yang tidak akan menghasilkan ERROR</span>`,
+                question: "Pilih sintaks penulisan if yang sah (valid) di Python:",
+                options: [
+                    { text: "if cuaca == 'buruk':<br>turunkan_ketinggian()", isCorrect: false, feedback: "Salah! Python butuh indentasi (spasi/tab menjorok ke dalam) untuk blok di bawah if. Ini akan memunculkan IndentationError." },
+                    { text: "if cuaca == 'buruk':<br>&nbsp;&nbsp;&nbsp;&nbsp;turunkan_ketinggian()", isCorrect: true, feedback: "Sempurna! Indentasi sangat penting di Python untuk menandakan bahwa kode tersebut milik blok 'if'." },
+                    { text: "if (cuaca == 'buruk') {<br>turunkan_ketinggian();<br>}", isCorrect: false, feedback: "Salah. Ini gaya penulisan bahasa C++ atau JavaScript, bukan Python." }
+                ]
+            },
+            {
+                id: 8,
+                title: "Misi 8: Jebakan Urutan if-elif",
+                scenario: "Ini adalah bug paling umum! Drone akan memberikan status peringatan berdasarkan suhu mesin. Ada yang salah dengan urutan kode di bawah ini.",
+                icon: "fa-temperature-high text-red-500",
+                variables: {
+                    "suhu": "<span class='val'>95</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>suhu</span> > <span class='val'>60</span>:\n    <span class='func'>print</span>(<span class='str'>"Status: Aman"</span>)\n<span class='kw'>elif</span> <span class='var'>suhu</span> > <span class='val'>90</span>:\n    <span class='func'>print</span>(<span class='str'>"Status: Bahaya Overheat!"</span>)\n<span class='kw'>else</span>:\n    <span class='func'>print</span>(<span class='str'>"Status: Dingin"</span>)`,
+                question: "Dengan suhu 95, apa output program di atas (meskipun tujuannya salah)?",
+                options: [
+                    { text: "Status: Bahaya Overheat!", isCorrect: false, feedback: "Salah. Python mengecek dari atas. Karena 95 > 60 sudah True, blok pertama langsung dieksekusi dan pengecekan dihentikan." },
+                    { text: "Status: Dingin", isCorrect: false, feedback: "Salah." },
+                    { text: "Status: Aman", isCorrect: true, feedback: "Benar! Ini adalah BUG (kesalahan logika). Karena Python mengecek berurutan, 95 > 60 bernilai True, sehingga muncul 'Aman' dan elif di bawahnya diabaikan. Selalu urutkan dari yang paling spesifik/ekstrem!" }
+                ]
+            },
+            {
+                id: 9,
+                title: "Misi 9: Nested If (Percabangan Bersarang)",
+                scenario: "Cuaca mendadak buruk. Jika hujan, drone harus mengecek jenis paket. Jika paket berupa 'elektronik', batalkan pengiriman. Jika bukan, tetap kirim tapi perlahan.",
+                icon: "fa-cloud-showers-water text-blue-300",
+                variables: {
+                    "cuaca": "<span class='str'>'hujan'</span>",
+                    "jenis_paket": "<span class='str'>'makanan'</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>cuaca</span> == <span class='str'>'hujan'</span>:\n    <span class='kw'>if</span> <span class='var'>jenis_paket</span> == <span class='str'>'elektronik'</span>:\n        <span class='func'>batalkan_pengiriman</span>()\n    <span class='kw'>else</span>:\n        <span class='func'>kurangi_kecepatan</span>()\n<span class='kw'>else</span>:\n    <span class='func'>terbang_normal</span>()`,
+                question: "Apa output akhir dari sistem berdasarkan kondisi di atas?",
+                options: [
+                    { text: "terbang_normal()", isCorrect: false, feedback: "Salah. Kondisi if pertama (cuaca == 'hujan') bernilai True, sehingga program masuk ke dalam blok if tersebut (nested)." },
+                    { text: "batalkan_pengiriman()", isCorrect: false, feedback: "Salah. Meski hujan, jenis paket adalah 'makanan', sehingga kondisi nested if bernilai False." },
+                    { text: "kurangi_kecepatan()", isCorrect: true, feedback: "Luar biasa! Ini adalah cara kerja Nested If. Mengecek cuaca (True) -> masuk ke dalam -> mengecek jenis_paket (False) -> mengeksekusi 'else' bagian dalam." }
+                ]
+            },
+            {
+                id: 10,
+                title: "Misi 10: Nested If Level 2",
+                scenario: "Pengiriman ke gedung apartemen. Drone mengecek nama gedung. Jika benar, ia mengecek lantai. Jika lantai benar, ia mencari nomor kamar.",
+                icon: "fa-building text-slate-300",
+                variables: {
+                    "gedung": "<span class='str'>'Tower A'</span>",
+                    "lantai": "<span class='val'>5</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>gedung</span> == <span class='str'>'Tower A'</span>:\n    <span class='kw'>if</span> <span class='var'>lantai</span> == <span class='val'>5</span>:\n        <span class='func'>jatuhkan_paket</span>()\n    <span class='kw'>else</span>:\n        <span class='func'>cari_lantai</span>()\n<span class='kw'>else</span>:\n    <span class='func'>salah_gedung</span>()`,
+                question: "Berdasarkan sensor saat ini, apa yang dieksekusi?",
+                options: [
+                    { text: "jatuhkan_paket()", isCorrect: true, feedback: "Benar! Karena gedung cocok (True), ia masuk ke dalam. Di dalam, lantai juga cocok (True), sehingga paket dijatuhkan." },
+                    { text: "cari_lantai()", isCorrect: false, feedback: "Salah. Lantainya sudah benar sesuai variabel." },
+                    { text: "salah_gedung()", isCorrect: false, feedback: "Salah. Nama gedung sudah cocok." }
+                ]
+            },
+            {
+                id: 11,
+                title: "Misi 11: Penggabungan Boolean 'and' & 'or'",
+                scenario: "Syarat rumit: Drone boleh terbang JIKA (baterai di atas 50% DAN tidak ada badai) ATAU mendapat sinyal override dari pusat.",
+                icon: "fa-network-wired text-blue-400",
+                variables: {
+                    "baterai": "<span class='val'>40</span>",
+                    "badai": "<span class='bool'>True</span>",
+                    "override_pusat": "<span class='bool'>True</span>"
+                },
+                code: `<span class='kw'>if</span> (<span class='var'>baterai</span> > <span class='val'>50</span> <span class='kw'>and not</span> <span class='var'>badai</span>) <span class='kw'>or</span> <span class='var'>override_pusat</span>:\n    <span class='func'>izinkan_terbang</span>()\n<span class='kw'>else</span>:\n    <span class='func'>tolak</span>()`,
+                question: "Apakah sistem mengizinkan terbang?",
+                options: [
+                    { text: "Ya, izinkan_terbang()", isCorrect: true, feedback: "Sangat cerdas! Walaupun syarat sebelah kiri `or` bernilai False (karena baterai < 50 dan ada badai), namun sinyal `override_pusat` bernilai True. Dalam operasi `or`, asalkan salah satu True, hasilnya True!" },
+                    { text: "Tidak, tolak()", isCorrect: false, feedback: "Salah. Coba perhatikan efek dari variabel `override_pusat` dan penggunaan operator `or`." }
+                ]
+            },
+            {
+                id: 12,
+                title: "Misi 12: Operator Kesetaraan String",
+                scenario: "Penerima dapat membatalkan paket via suara. Pastikan string yang diucapkan sama persis dengan kata sandi (huruf kecil semua).",
+                icon: "fa-microphone text-slate-300",
+                variables: {
+                    "suara": "<span class='str'>'BATAL'</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>suara</span> == <span class='str'>'batal'</span>:\n    <span class='func'>kembali</span>()\n<span class='kw'>else</span>:\n    <span class='func'>lanjut_kirim</span>()`,
+                question: "Apa respons drone terhadap input suara di atas?",
+                options: [
+                    { text: "kembali()", isCorrect: false, feedback: "Salah. Di Python, string bersifat case-sensitive. 'BATAL' tidak sama dengan 'batal'." },
+                    { text: "lanjut_kirim()", isCorrect: true, feedback: "Benar! 'BATAL' (huruf besar) != 'batal' (huruf kecil). Kondisi bernilai False, sehingga program lari ke else." }
+                ]
+            },
+            {
+                id: 13,
+                title: "Misi 13: Studi Kasus Sistem Login (Autentikasi)",
+                scenario: "Sebelum terbang, Teknisi harus login ke sistem drone. Mirip dengan materi ajar di kelasmu!",
+                icon: "fa-lock text-emerald-400",
+                variables: {
+                    "user_input": "<span class='str'>'admin'</span>",
+                    "pass_input": "<span class='str'>'salah_sandi'</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>user_input</span> == <span class='str'>'admin'</span>:\n    <span class='kw'>if</span> <span class='var'>pass_input</span> == <span class='str'>'12345'</span>:\n        <span class='func'>print</span>(<span class='str'>"Login Berhasil"</span>)\n    <span class='kw'>else</span>:\n        <span class='func'>print</span>(<span class='str'>"Password Salah"</span>)\n<span class='kw'>else</span>:\n    <span class='func'>print</span>(<span class='str'>"User Tidak Ditemukan"</span>)`,
+                question: "Pesan apa yang akan muncul di layar teknisi?",
+                options: [
+                    { text: "User Tidak Ditemukan", isCorrect: false, feedback: "Salah. user_input adalah 'admin', jadi kondisi if pertama bernilai True." },
+                    { text: "Login Berhasil", isCorrect: false, feedback: "Salah. Perhatikan variabel pass_input." },
+                    { text: "Password Salah", isCorrect: true, feedback: "Tepat! Ini adalah contoh klasik penggunaan nested if untuk sistem login berjenjang." }
+                ]
+            },
+            {
+                id: 14,
+                title: "Misi 14: Algoritma Ongkos Kirim Dasar",
+                scenario: "Mari perbaiki kode kalkulator tagihan (seperti latihan di kelas). Ketentuan: <=1kg = 10rb, <=5kg = 8rb, >5kg = 6rb.",
+                icon: "fa-calculator text-emerald-400",
+                variables: {
+                    "berat_paket": "<span class='val'>3</span>",
+                    "tarif": "<span class='comment'>?</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>berat_paket</span> <= <span class='val'>1</span>:\n    <span class='var'>tarif</span> = <span class='val'>10000</span>\n<span class='comment'># LENGKAPI BARIS INI</span>\n    <span class='var'>tarif</span> = <span class='val'>8000</span>\n<span class='kw'>else</span>:\n    <span class='var'>tarif</span> = <span class='val'>6000</span>`,
+                question: "Kode mana yang benar untuk melengkapi bagian yang hilang agar logika berjalur dengan benar?",
+                options: [
+                    { text: "if berat_paket <= 5:", isCorrect: false, feedback: "Kurang tepat. Menggunakan 'if' baru akan memutus rantai percabangan sebelumnya." },
+                    { text: "elif berat_paket <= 5:", isCorrect: true, feedback: "Sempurna! Kamu telah memahami struktur if-elif-else secara utuh. 'elif' memastikan kondisi ini hanya dicek JIKA kondisi pertama (<=1) bernilai False." },
+                    { text: "else berat_paket <= 5:", isCorrect: false, feedback: "Syntax Error. Keyword 'else' dalam Python tidak boleh diikuti oleh kondisi pembanding." }
+                ]
+            },
+            {
+                id: 15,
+                title: "Misi 15: The Final Algorithm",
+                scenario: "Ujian Akhir! Drone menentukan persetujuan paket berdasar ongkir. Jika berat > 10kg DAN tujuannya 'luar_pulau', maka DITOLAK (drone tak kuat). Sisanya diterima.",
+                icon: "fa-plane-departure text-purple-400",
+                variables: {
+                    "berat": "<span class='val'>12</span>",
+                    "tujuan": "<span class='str'>'luar_pulau'</span>"
+                },
+                code: `<span class='kw'>if</span> <span class='var'>berat</span> > <span class='val'>10</span> <span class='kw'>and</span> <span class='var'>tujuan</span> == <span class='str'>'luar_pulau'</span>:\n    <span class='func'>status_paket</span>(<span class='str'>'DITOLAK'</span>)\n<span class='kw'>else</span>:\n    <span class='func'>status_paket</span>(<span class='str'>'DITERIMA'</span>)`,
+                question: "Berdasarkan aturan akhir ini, apa status paket saat ini?",
+                options: [
+                    { text: "DITOLAK", isCorrect: true, feedback: "Masterpiece! Kedua kondisi di sisi kiri dan kanan 'and' bernilai True. Kamu berhasil menyelesaikan algoritma logikanya!" },
+                    { text: "DITERIMA", isCorrect: false, feedback: "Salah. Cek kembali variabel berat dan tujuan, apakah keduanya memenuhi syarat di dalam if?" }
+                ]
+            }
+        ];
+
+        let currentLevelIndex = 0;
+        let score = 0;
+        let correctAnswers = 0; // Tambahan untuk melacak jawaban benar murni
+
+        // Elements
+        const elLevelIndicator = document.getElementById('level-indicator');
+        const elScore = document.getElementById('score-display');
+        const elProgressBar = document.getElementById('progress-bar');
+        const elScenarioTitle = document.getElementById('scenario-title');
+        const elScenarioDesc = document.getElementById('scenario-desc');
+        const elSensorVars = document.getElementById('sensor-variables');
+        const elCodeSnippet = document.getElementById('code-snippet');
+        const elOptionsContainer = document.getElementById('options-container');
+        const elScenarioIcon = document.getElementById('scenario-icon');
+        
+        // Modal Elements
+        const elModal = document.getElementById('result-modal');
+        const elModalContent = document.getElementById('modal-content');
+        const elModalIcon = document.getElementById('modal-icon');
+        const elModalTitle = document.getElementById('modal-title');
+        const elModalDesc = document.getElementById('modal-desc');
+        const elBtnNext = document.getElementById('btn-next');
+
+        function startGame() {
+            document.getElementById('intro-screen').style.display = 'none';
+            currentLevelIndex = 0;
+            score = 0;
+            loadLevel();
+        }
+
+        function loadLevel() {
+            const levelData = levels[currentLevelIndex];
+            
+            // Update Headers
+            elLevelIndicator.innerText = `${currentLevelIndex + 1} / ${levels.length}`;
+            // Score disembunyikan sementara atau bisa dipakai untuk display poin mentah
+            elScore.innerText = score;
+            elProgressBar.style.width = `${((currentLevelIndex) / levels.length) * 100}%`;
+
+            // Update Content
+            elScenarioTitle.innerText = levelData.title;
+            elScenarioDesc.innerText = levelData.scenario;
+            elScenarioIcon.className = `fa-solid ${levelData.icon} text-6xl drop-shadow-lg mb-2 drone-float`;
+            
+            // Render Variables
+            elSensorVars.innerHTML = '';
+            for (const [key, value] of Object.entries(levelData.variables)) {
+                elSensorVars.innerHTML += `
+                    <div class="bg-slate-800 p-1.5 rounded text-slate-300">
+                        <span class="var">${key}</span> = ${value}
+                    </div>
+                `;
+            }
+
+            // Render Code Snippet
+            elCodeSnippet.innerHTML = levelData.code;
+
+            // Render Options
+            elOptionsContainer.innerHTML = '';
+            levelData.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-option w-full text-left bg-slate-800 border border-slate-600 hover:bg-slate-700 p-4 rounded-xl text-slate-200 font-code text-sm flex items-start gap-3';
+                btn.innerHTML = `
+                    <div class="w-6 h-6 rounded bg-slate-700 flex items-center justify-center flex-shrink-0 text-slate-400 mt-0.5">
+                        ${String.fromCharCode(65 + index)}
+                    </div>
+                    <div>${opt.text}</div>
+                `;
+                btn.onclick = () => checkAnswer(opt);
+                elOptionsContainer.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(optionData) {
+            // Show custom message box (modal) instead of alert()
+            elModal.classList.remove('hidden');
+            
+            // Add a small delay for the scale-in animation to work
+            setTimeout(() => {
+                elModalContent.classList.add('modal-enter-active');
+            }, 10);
+
+            elModalDesc.innerText = optionData.feedback;
+
+            if (optionData.isCorrect) {
+                // Correct Answer Styling
+                score += 10; // Setiap soal bernilai 10 poin
+                correctAnswers++;
+                elScore.innerText = score;
+                elModalIcon.className = 'w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-4 bg-emerald-500/20 text-emerald-500 border-2 border-emerald-500';
+                elModalIcon.innerHTML = '<i class="fa-solid fa-check"></i>';
+                elModalTitle.innerText = "Logika Diterima!";
+                elModalTitle.className = "text-2xl font-bold mb-2 text-emerald-400";
+                
+                elBtnNext.className = "w-full py-3 rounded-xl font-bold transition-all shadow-lg text-white bg-emerald-600 hover:bg-emerald-500 mt-6";
+                elBtnNext.innerHTML = 'Lanjut <i class="fa-solid fa-arrow-right ml-2"></i>';
+                
+                elBtnNext.onclick = () => {
+                    closeModal();
+                    nextLevel();
+                };
+            } else {
+                // Wrong Answer Styling
+                elModalIcon.className = 'w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-4 bg-red-500/20 text-red-500 border-2 border-red-500';
+                elModalIcon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+                elModalTitle.innerText = "Logika Error!";
+                elModalTitle.className = "text-2xl font-bold mb-2 text-red-400";
+                
+                elBtnNext.className = "w-full py-3 rounded-xl font-bold transition-all shadow-lg text-white bg-slate-600 hover:bg-slate-500 mt-6";
+                elBtnNext.innerHTML = 'Coba Lagi <i class="fa-solid fa-rotate-right ml-2"></i>';
+                
+                elBtnNext.onclick = () => {
+                    closeModal();
+                };
+            }
+        }
+
+        function closeModal() {
+            elModalContent.classList.remove('modal-enter-active');
+            setTimeout(() => {
+                elModal.classList.add('hidden');
+            }, 300);
+        }
+
+        function nextLevel() {
+            currentLevelIndex++;
+            if (currentLevelIndex < levels.length) {
+                loadLevel();
+            } else {
+                showVictoryScreen();
+            }
+        }
+
+        function showVictoryScreen() {
+            elProgressBar.style.width = '100%';
+            
+            // Replace main content with Victory Message
+            const gameContainer = document.getElementById('game-container');
+            
+            // Kalkulasi Persentase
+            let maxPossibleScore = levels.length * 10;
+            let percentage = Math.round((score / maxPossibleScore) * 100);
+            
+            let grade = "";
+            let msg = "";
+            
+            if (percentage >= 90) {
+                grade = "A+ (Senior AI Engineer)";
+                msg = "Sempurna! Kamu telah menguasai semua konsep percabangan (if, elif, else, and, nested if) tanpa cela.";
+            } else if (percentage >= 70) {
+                grade = "B (Junior Data Logic)";
+                msg = "Kerja bagus! Kamu sudah memahami dasar pengambil keputusan dalam program, meski perlu sedikit ketelitian lagi.";
+            } else {
+                grade = "C (Trainee)";
+                msg = "Jangan menyerah! Coba ulas kembali materi di Pertemuan 2 tentang perbedaan if, elif, operator logika dan indentasi.";
+            }
+
+            gameContainer.innerHTML = `
+                <div class="w-full max-w-2xl mx-auto glass-panel border border-slate-700 rounded-2xl p-8 md:p-12 text-center mt-10 mb-10 overflow-y-auto max-h-[80vh]">
+                    <div class="w-24 h-24 bg-gradient-to-br from-blue-500 to-emerald-500 rounded-full flex items-center justify-center mx-auto text-5xl text-white mb-6 shadow-xl drone-float">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <h2 class="text-3xl md:text-4xl font-bold mb-2 text-white">Simulasi Selesai!</h2>
+                    <p class="text-slate-400 mb-8">Drone berhasil mengkalibrasi sistem logikanya berkat kodemu.</p>
+                    
+                    <div class="bg-slate-800/50 rounded-xl p-6 mb-8 border border-slate-700">
+                        <p class="text-sm text-slate-400 mb-1">Akurasi Jawaban</p>
+                        <p class="text-5xl font-bold text-emerald-400 font-code mb-4">${percentage}%</p>
+                        <p class="text-xs text-slate-500 mb-4">Menjawab benar ${correctAnswers} dari ${levels.length} misi</p>
+                        <div class="inline-block px-4 py-1 bg-blue-900/50 text-blue-300 rounded-full text-sm font-semibold border border-blue-800/50">
+                            Predikat: ${grade}
+                        </div>
+                    </div>
+                    
+                    <p class="text-slate-300 mb-8">${msg}</p>
+                    
+                    <button onclick="location.reload()" class="px-8 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl font-bold transition-all">
+                        <i class="fa-solid fa-rotate-left mr-2"></i> Mainkan Ulang
+                    </button>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
